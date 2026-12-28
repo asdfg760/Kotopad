@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '*.zip'
+      - 'Неоновый котопад в зимнюю ночь.png'
       - 'kotopad-icon.png'
       - '.github/workflows/build-with-icon.yml'
   workflow_dispatch:
@@ -33,8 +34,11 @@ jobs:
       - name: Convert PNG icon
         shell: pwsh
         run: |
-          if (Test-Path 'kotopad-icon.png') {
-            python -c "from PIL import Image; Image.open('kotopad-icon.png').convert('RGBA').save('kotopad-icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+          $icon = Get-ChildItem -Path . -File -Filter '*.png' | Where-Object { $_.Name -eq 'Неоновый котопад в зимнюю ночь.png' -or $_.Name -eq 'kotopad-icon.png' } | Select-Object -First 1
+          if ($icon) {
+            python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGBA').save('kotopad-icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])" $icon.FullName
+          } else {
+            throw 'PNG icon was not found in repository root.'
           }
       - name: Build EXE
         shell: pwsh
