@@ -48,5 +48,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Kotopad-Windows-EXE
-          path: ${{ env.SOURCE_DIR }}\\dist\\Kotopad.exe
+          path: ${{ env.SOURCE_DIR }}/dist/Kotopad.exe
           if-no-files-found: error
