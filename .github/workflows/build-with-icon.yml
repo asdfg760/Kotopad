@@ -1,0 +1,51 @@
+name: Build Kotopad EXE with Winter Icon
+
+on:
+  push:
+    paths:
+      - '*.zip'
+      - 'kotopad-icon.png'
+      - '.github/workflows/build-with-icon.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Extract program
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path . -Filter '*.zip' | Select-Object -First 1
+          if (-not $archive) { throw 'Kotopad ZIP is missing from repository root.' }
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath extracted -Force
+          $script = Get-ChildItem -Path extracted -Filter 'Kotopad.py' -Recurse | Select-Object -First 1
+          if (-not $script) { throw 'Kotopad.py was not found.' }
+          "SOURCE_DIR=$($script.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Install build tools
+        run: python -m pip install --upgrade pip pyinstaller pillow
+      - name: Convert PNG icon
+        shell: pwsh
+        run: |
+          if (Test-Path 'kotopad-icon.png') {
+            python -c "from PIL import Image; Image.open('kotopad-icon.png').convert('RGBA').save('kotopad-icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+          }
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          Set-Location $env:SOURCE_DIR
+          $buildArgs = @('--noconfirm','--clean','--onefile','--noconsole','--name','Kotopad')
+          if (Test-Path "$env:GITHUB_WORKSPACE/kotopad-icon.ico") { $buildArgs += @('--icon', "$env:GITHUB_WORKSPACE/kotopad-icon.ico") }
+          $buildArgs += @('--add-data','cats;cats','--add-data','music.mp3;.','Kotopad.py')
+          python -m PyInstaller @buildArgs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kotopad-Windows-EXE
+          path: ${{ env.SOURCE_DIR }}/dist/Kotopad.exe
+          if-no-files-found: error
